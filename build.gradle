@@ -16,12 +16,15 @@ configurations {
 }
 
 dependencies {
-    implementation group: 'org.jsoup', name: 'jsoup', version: '1.13.1'
-    compile group: 'org.jsoup', name: 'jsoup', version: '1.13.1'
-    addjar group: 'org.jsoup', name: 'jsoup', version: '1.13.1'
+//    implementation group: 'org.jsoup', name: 'jsoup', version: '1.13.1'
+//    compile group: 'org.jsoup', name: 'jsoup', version: '1.13.1'
+//    addjar group: 'org.jsoup', name: 'jsoup', version: '1.13.1'
+
+//    implementation 'org.bouncycastle:bcprov-jdk15on:1.70'
+    implementation 'org.bouncycastle:bcpkix-jdk15on:1.70'
     
-    compile group: 'org.codehaus.plexus', name: 'plexus-archiver',version: '2.2'
-    addjar group: 'org.codehaus.plexus', name: 'plexus-archiver',version: '2.2'
+//    compile group: 'org.codehaus.plexus', name: 'plexus-archiver',version: '2.2'
+//    addjar group: 'org.codehaus.plexus', name: 'plexus-archiver',version: '2.2'
 
     testImplementation     'junit:junit:4.13'
 }
