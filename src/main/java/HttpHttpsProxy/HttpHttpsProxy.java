@@ -102,46 +102,110 @@ public class HttpHttpsProxy implements Runnable {
         // Start dynamic manager on a separate thread.
         new Thread(this).start();    // Starts overriden run() method at bottom
 
-        try {
-            // Load in cached sites from file
-            File cachedSites = new File("cachedSites.txt");
+        // Load in cached sites from file
+        File cachedSites = new File("cachedSites.txt");
+
+        if (!cachedSites.exists() || cachedSites.length() == 0) {
+            System.out.println("No cached sites found or file is empty - creating/initializing new cache");
+            cache = new HashMap<>();
+
+            // Создаём файл, если его не существует
             if (!cachedSites.exists()) {
-                System.out.println("No cached sites found - creating new file");
-                cachedSites.createNewFile();
-            } else {
-                ObjectInputStream objectInputStream;
-                try (FileInputStream fileInputStream = new FileInputStream(cachedSites)) {
-                    objectInputStream = new ObjectInputStream(fileInputStream);
-                    cache = (HashMap<String, File>) objectInputStream.readObject();
+                try {
+                    cachedSites.createNewFile();
+                } catch (IOException e) {
+                    System.err.println("Ошибка создания файла кэша: " + e.getMessage());
                 }
-                objectInputStream.close();
             }
+        } else {
+            System.out.println("Попытка загрузить файл кэша: " + cachedSites.getAbsolutePath());
 
+            try (FileInputStream fileInputStream = new FileInputStream(cachedSites);
+                 ObjectInputStream objectInputStream = new ObjectInputStream(fileInputStream)) {
 
-            try {
-                // Create the Server Socket for the Proxy
-                serverSocket = new ServerSocket(port);
-                // Set the timeout
-                //serverSocket.setSoTimeout(100000);	// debug
-                System.out.println("Waiting for client on port " + serverSocket.getLocalPort() + "..");
-                running = true;
-            } // Catch exceptions associated with opening socket
-            catch (SocketException se) {
-                System.out.println("Socket Exception when connecting to client");
-                System.out.println(se.toString());
-            } catch (SocketTimeoutException ste) {
-                System.out.println("Timeout occured while connecting to client");
-            } catch (IOException io) {
-                System.out.println("IO exception when connecting to client");
+                Object cachedObject = objectInputStream.readObject();
+                if (cachedObject instanceof HashMap) {
+                    HashMap<?, ?> rawMap = (HashMap<?, ?>) cachedObject;
+                    cache = new HashMap<>();
+                    boolean valid = true;
+
+                    for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
+                        if (entry.getKey() instanceof String && entry.getValue() instanceof File) {
+                            cache.put((String) entry.getKey(), (File) entry.getValue());
+                        } else {
+                            System.err.println("Некорректный тип в кэше: ключ=" +
+                                    entry.getKey().getClass().getName() +
+                                    ", значение=" + entry.getValue().getClass().getName());
+                            valid = false;
+                            break;
+                        }
+                    }
+
+                    if (!valid) {
+                        System.err.println("Кэш содержит некорректные данные. Инициализируем пустой кэш.");
+                        cache = new HashMap<>();
+                    }
+                } else {
+                    System.err.println("Ошибка: ожидался HashMap, но получен: " +
+                            cachedObject.getClass().getName());
+                    cache = new HashMap<>();
+                }
+
+                System.out.println("Кэш успешно загружен из: " + cachedSites.getAbsolutePath());
+
+            } catch (EOFException e) {
+                System.err.println("Файл кэша повреждён или пуст. Инициализируем пустой кэш.");
+                cache = new HashMap<>();
+
+            } catch (FileNotFoundException e) {
+                System.err.println("Файл кэша не найден: " + e.getMessage());
+                cache = new HashMap<>();
+
+            } catch (ClassNotFoundException e) {
+                System.err.println("Ошибка при загрузке кэша — класс не найден: " + e.getMessage());
+                cache = new HashMap<>();
+
+            } catch (IOException e) {
+                System.err.println("Ошибка ввода‑вывода при загрузке кэша: " + e.getMessage());
+                cache = new HashMap<>();
             }
-
-        } catch (FileNotFoundException e) {
-            throw new RuntimeException(e);
-        } catch (ClassNotFoundException e) {
-            throw new RuntimeException(e);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
         }
+
+//            // Load in cached sites from file
+//            File cachedSites = new File("cachedSites.txt");
+//            if (!cachedSites.exists()) {
+//                System.out.println("No cached sites found - creating new file");
+//                cachedSites.createNewFile();
+//            } else {
+//                ObjectInputStream objectInputStream;
+//                System.out.println("Попытка загрузить файл кэша: " + cachedSites.getAbsolutePath());
+//                try (FileInputStream fileInputStream = new FileInputStream(cachedSites)) {
+//
+//                    objectInputStream = new ObjectInputStream(fileInputStream);
+//                    cache = (HashMap<String, File>) objectInputStream.readObject();
+//                    System.out.println(cachedSites.getAbsolutePath());
+//                }
+//                objectInputStream.close();
+//            }
+
+
+        try {
+            // Create the Server Socket for the Proxy
+            serverSocket = new ServerSocket(port);
+            // Set the timeout
+            //serverSocket.setSoTimeout(100000);	// debug
+            System.out.println("Waiting for client on port " + serverSocket.getLocalPort() + "..");
+            running = true;
+        } // Catch exceptions associated with opening socket
+        catch (SocketException se) {
+            System.out.println("Socket Exception when connecting to client");
+            System.out.println(se.toString());
+        } catch (SocketTimeoutException ste) {
+            System.out.println("Timeout occured while connecting to client");
+        } catch (IOException io) {
+            System.out.println("IO exception when connecting to client");
+        }
+
     }
 
     /**
@@ -245,7 +309,7 @@ public class HttpHttpsProxy implements Runnable {
                 // Close all servicing threads
                 for (Map.Entry<Thread, Runnable> threadRequestHandler : servicingThreads.entrySet()) {
                     if (threadRequestHandler.getKey().isAlive()) {
-                        System.out.println("Waiting on " + threadRequestHandler.getKey().getId() + " to close..");
+                        System.out.println("Waiting on " + threadRequestHandler.getKey().getName() + " to close..");
 
                         //Завершаем поток
                         if (threadRequestHandler.getValue() instanceof RequestHandler) {
@@ -253,7 +317,7 @@ public class HttpHttpsProxy implements Runnable {
                         }
                         threadRequestHandler.getKey().join();
                         System.out.println(" closed");
-                        System.out.println(threadRequestHandler.getKey().getId() + " closed");
+                        System.out.println(threadRequestHandler.getKey().getName() + " closed");
                     }
                 }
             } catch (InterruptedException e) {
@@ -292,7 +356,8 @@ public class HttpHttpsProxy implements Runnable {
 
 
         System.out.println("✅ CA loaded successfully from PEM files");
-        System.out.println("   Subject: " + caCertificate.getSubjectDN());
+        // Вместо getSubjectDN()
+        System.out.println("   Subject: " + caCertificate.getSubjectX500Principal());
         System.out.println("   Valid from: " + caCertificate.getNotBefore());
         System.out.println("   Valid to: " + caCertificate.getNotAfter());
     }
@@ -321,8 +386,10 @@ public class HttpHttpsProxy implements Runnable {
         if (caCertificate == null || caKeyPair == null) {
             throw new RuntimeException("Critical: CA not loaded! Cannot start MITM proxy.");
         }
-        System.out.println("CA Subject: " + caCertificate.getSubjectDN());
-        System.out.println("CA Issuer: " + caCertificate.getIssuerDN());
+        // Вместо getSubjectDN()
+        System.out.println("   Subject: " + caCertificate.getSubjectX500Principal());
+        // Вместо getIssuerDN()
+        System.out.println("CA Issuer: " + caCertificate.getIssuerX500Principal());
         System.out.println("CA Valid from: " + caCertificate.getNotBefore());
         System.out.println("CA Valid to: " + caCertificate.getNotAfter());
     }

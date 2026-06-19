@@ -29,6 +29,11 @@ dependencies {
     testImplementation     'junit:junit:4.13'
 }
 
+//проверка на потенциально небезопасные операции
+tasks.withType(JavaCompile) {
+    options.compilerArgs += ['-Xlint:deprecation', '-Xlint:unchecked']
+}
+
 task fatJar(type: Jar) {
     
     manifest {

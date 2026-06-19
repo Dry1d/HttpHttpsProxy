@@ -70,7 +70,7 @@ public class RequestHandler implements Runnable {
             proxyToClientBr.close();
             proxyToClientBw.close();
             clientSocket.close();
-            this.finalize();
+//            this.finalize();
         } catch (IOException ex) {
             System.out.println(ex.toString());
             System.exit(1);
